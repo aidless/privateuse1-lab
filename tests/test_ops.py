@@ -143,3 +143,20 @@ def test_random_is_reproducible_through_the_backend_seed():
     torch.vlab.manual_seed_all(123)
     second = vlab.to_numpy(torch.randn(4, device="vlab")).copy()
     assert np.array_equal(first, second), "manual_seed_all must make randn reproducible"
+
+
+def test_to_cpu_returns_a_plain_cpu_tensor():
+    """torch 2.15 routes `to` through aten::_to_copy; the composite fallback
+    preserved the VlabTensor subclass on a CPU buffer, so `host()` returned an
+    object with no `_raw` (repr `VlabTensor(<uninitialised>)`). The explicit
+    kernel must return an ordinary CPU tensor.
+    """
+    t = on_vlab(torch.arange(6, dtype=torch.float32).reshape(2, 3))
+    back = t.to("cpu")
+    assert type(back) is torch.Tensor
+    assert back.device.type == "cpu"
+    assert torch.equal(back, torch.arange(6, dtype=torch.float32).reshape(2, 3))
+
+    # dtype conversion on the way out must still work
+    as64 = t.to("cpu", torch.float64)
+    assert as64.dtype == torch.float64
