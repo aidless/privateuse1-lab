@@ -8,8 +8,13 @@ on:
 
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   cpu-tests:
+    timeout-minutes: 30
     name: cpu tests (py${{ matrix.python }})
     runs-on: ubuntu-latest
     strategy:
