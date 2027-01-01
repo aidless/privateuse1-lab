@@ -104,6 +104,41 @@ def _copy_from(a, b, non_blocking=False):
     raise TypeError("vlab::_copy_from needs at least one vlab tensor")
 
 
+@torch.library.impl("aten::_to_copy", "privateuseone")
+def _to_copy(
+    self,
+    *,
+    dtype=None,
+    layout=None,
+    device=None,
+    pin_memory=None,
+    non_blocking=False,
+    memory_format=None,
+):
+    """Device/dtype conversion, implemented explicitly.
+
+    torch 2.15 routes `Tensor.to` through `aten::_to_copy` instead of
+    `aten::_copy_from`. The composite fallback allocates a CPU tensor but then
+    preserves the Python subclass, producing a `VlabTensor` with no `_raw`
+    (repr: `VlabTensor(<uninitialised>)`). Doing the copy here keeps the
+    destination a real CPU tensor.
+    """
+    target = torch.device(device) if device is not None else self.device
+    dt = dtype if dtype is not None else self.dtype
+    np_dtype = _numpy_dtype(dt)
+    if isinstance(self, VlabTensor):
+        arr = np.array(self.raw, dtype=np_dtype, copy=True)
+    else:
+        # host -> device: the dispatch key is PrivateUse1 because of the target
+        # device, but `self` is an ordinary CPU tensor.
+        arr = np.array(self.detach().cpu().numpy(), dtype=np_dtype, copy=True)
+    if target.type == "cpu":
+        return torch.from_numpy(arr)
+    if target.type in ("vlab", "privateuseone"):
+        return wrap(arr)
+    raise RuntimeError(f"vlab cannot copy to device type {target.type!r}")
+
+
 @torch.library.impl("aten::detach", "privateuseone")
 def detach(self):
     # shares the buffer: a detached view of device memory, not a copy
