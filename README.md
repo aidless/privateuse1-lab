@@ -27,7 +27,7 @@ python tests/mutation_gate.py     # 4-broken-kernel injection gate
 
 `pip install -e .` is what CI runs (CPU-only torch wheel); alternatively
 `PYTHONPATH=src pytest tests/ -q` works without installing. Requires
-`torch>=2.6` and `numpy>=1.24`.
+`torch>=2.6` and `numpy>=2.2.6`.
 
 ## 安装 / Installation
 
@@ -35,7 +35,7 @@ This project uses a `src/` layout, so a fresh clone has no importable `vlab` pac
 
 ```bash
 
-# 1) editable install — also pulls torch>=2.6 and numpy>=1.24
+# 1) editable install — also pulls torch>=2.6 and numpy>=2.2.6
 pip install -e .
 
 # 2) no install — put src/ on PYTHONPATH
