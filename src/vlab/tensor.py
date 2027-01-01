@@ -47,6 +47,19 @@ class VlabTensor(torch.Tensor):
     def raw(self, value) -> None:
         object.__setattr__(self, "_raw", value)
 
+    @classmethod
+    def __torch_function__(cls, func, types, args=(), kwargs=None):
+        """Do not re-wrap results in this subclass.
+
+        The default ``Tensor.__torch_function__`` calls ``as_subclass`` on every
+        Tensor result, which turns a CPU tensor produced by ``.to("cpu")`` into a
+        ``VlabTensor`` with no ``_raw`` (its repr is
+        ``VlabTensor(<uninitialised>)``). All vlab kernels already return a
+        properly wrapped tensor, so the default wrapping is unnecessary here.
+        """
+        with torch._C.DisableTorchFunctionSubclass():
+            return func(*args, **(kwargs or {}))
+
     def __repr__(self) -> str:  # keep it readable in test failures
         try:
             return f"VlabTensor({self.raw!r})"

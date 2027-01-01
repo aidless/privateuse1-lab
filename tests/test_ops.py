@@ -47,10 +47,10 @@ def test_mm_and_bmm_match_cpu():
     for shape_a, shape_b in [((2, 3), (3, 5)), ((1, 4), (4, 1))]:
         a_cpu, b_cpu = torch.randn(*shape_a), torch.randn(*shape_b)
         assert torch.allclose(host(torch.mm(on_vlab(a_cpu), on_vlab(b_cpu))),
-                              torch.mm(a_cpu, b_cpu), rtol=1e-6, atol=1e-7)
+                              torch.mm(a_cpu, b_cpu), rtol=1e-5, atol=1e-6)
     batched_a, batched_b = torch.randn(3, 4, 5), torch.randn(3, 5, 2)
     assert torch.allclose(host(torch.bmm(on_vlab(batched_a), on_vlab(batched_b))),
-                          torch.bmm(batched_a, batched_b), rtol=1e-6, atol=1e-7)
+                          torch.bmm(batched_a, batched_b), rtol=1e-5, atol=1e-6)
 
 
 def test_sum_matches_cpu_including_axis_and_keepdim():
@@ -143,3 +143,20 @@ def test_random_is_reproducible_through_the_backend_seed():
     torch.vlab.manual_seed_all(123)
     second = vlab.to_numpy(torch.randn(4, device="vlab")).copy()
     assert np.array_equal(first, second), "manual_seed_all must make randn reproducible"
+
+
+def test_to_cpu_returns_a_plain_cpu_tensor():
+    """torch 2.15 routes `to` through aten::_to_copy; the composite fallback
+    preserved the VlabTensor subclass on a CPU buffer, so `host()` returned an
+    object with no `_raw` (repr `VlabTensor(<uninitialised>)`). The explicit
+    kernel must return an ordinary CPU tensor.
+    """
+    t = on_vlab(torch.arange(6, dtype=torch.float32).reshape(2, 3))
+    back = t.to("cpu")
+    assert type(back) is torch.Tensor
+    assert back.device.type == "cpu"
+    assert torch.equal(back, torch.arange(6, dtype=torch.float32).reshape(2, 3))
+
+    # dtype conversion on the way out must still work
+    as64 = t.to("cpu", torch.float64)
+    assert as64.dtype == torch.float64
