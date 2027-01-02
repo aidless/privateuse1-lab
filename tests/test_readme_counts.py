@@ -64,7 +64,7 @@ def test_readme_quotes_the_ci_commands():
     readme = _readme()
     ci = _ci()
     shared = (
-        'pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.6"',
+        'pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.14.1"',
         "pip install pytest numpy",
         "pip install -e .",
         "pytest tests/ -q",
@@ -86,7 +86,8 @@ def test_docs_do_not_carry_machine_paths_badges_or_a_pinned_torch_patch():
     blob = "\n".join((readme, failure_modes, vendor, _ci()))
     for marker in _BANNED_URL_MARKERS:
         assert marker not in blob, marker
-    assert "2.14.1" not in readme
+    assert not re.search(r"torch\s*==\s*\d+\.\d+\.\d+", readme)
+    assert "torch>=2.14.1" in readme and "torch>=2.14.1" in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     for path in ROOT.rglob("*"):
         if not path.is_file():
             continue

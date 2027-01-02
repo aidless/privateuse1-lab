@@ -13,7 +13,7 @@ The first install downloads a CPU torch wheel and needs a network. After that, p
 From a fresh clone, `src/` is not on the import path, so `import vlab` raises `ModuleNotFoundError` until you install it or set `PYTHONPATH`.
 
 ```bash
-pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.6"
+pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.14.1"
 pip install pytest numpy
 pip install -e .
 pytest tests/ -q
@@ -42,18 +42,18 @@ Then read [`docs/FAILURE_MODES.md`](docs/FAILURE_MODES.md). That is the list of 
 | Files | every `tests/test_*.py` | the same, on CPython 3.10 and 3.12 |
 | `tests/mutation_gate.py` | not collected | `python tests/mutation_gate.py` |
 | Import must not register | not run | `python -c` checks `vlab._REGISTERED` |
-| Torch | whatever already satisfies `torch>=2.6` | unpinned `torch>=2.6` from `https://download.pytorch.org/whl/cpu` |
+| Torch | whatever already satisfies `torch>=2.14.1` | unpinned `torch>=2.14.1` from `https://download.pytorch.org/whl/cpu` |
 | GPU | not used | not used |
 
-The CPU index is only in the install step. `pip install -e .` keeps that torch when it already satisfies `>=2.6`. A later pip that upgrades torch from PyPI can replace it with a different build. CI does not pin the patch version. Hook reachability is whatever the installed torch does, and `tests/test_hooks.py` fails if the recorded calls change.
+The CPU index is only in the install step. `pip install -e .` keeps that torch when it already satisfies `>=2.14.1`. A later pip that upgrades torch from PyPI can replace it with a different build. CI does not pin the patch version. Hook reachability is whatever the installed torch does, and `tests/test_hooks.py` fails if the recorded calls change.
 
 ## Counts checked by pytest
 
 `tests/test_readme_counts.py` recomputes these three lines and fails if the README drifts. It does not rewrite the file. The numbers are not a speed or a torch-version claim.
 
 ```
-Collected pytest tests: 48
-Registered aten impls: 39
+Collected pytest tests: 53
+Registered aten impls: 40
 Mutation injections: 4
 ```
 
@@ -67,7 +67,7 @@ Mutation injections: 4
 - No `torch.compile`, no faketensor meta kernels, and no `torch.testing._internal.optests.opcheck`.
 - No device generator. `manual_seed_all` stores an integer. `randn` reseeds numpy from that integer on every call, so two draws in a row match. That is not Philox state advancing.
 - Not every registered op is checked. The attention tests cover matmul, scale, softmax, and matmul. `empty_strided` ignores `stride`, `max.dim` does not apply `keepdim` to indices, and `pow.Tensor_Scalar_out` ignores `out`. Details are in [`docs/FAILURE_MODES.md`](docs/FAILURE_MODES.md).
-- Gemm is not bit-exact. `mm` / `bmm` / attention comparisons use `rtol=1e-4, atol=1e-5` because numpy and CPU torch float32 matmul differ in the last few ulps.
+- Gemm is not bit-exact. `mm` and `bmm` use `rtol=1e-5, atol=1e-6`. Attention comparisons use `rtol=1e-4, atol=1e-5` because numpy and CPU torch float32 matmul differ in the last few ulps.
 - `PrivateUse1Hooks` can return the wrong answer and the Python paths in `tests/test_hooks.py` still pass. A direct call checks the object. A C++ lazy-init path is not run.
 - [`docs/vendor-hooks.md`](docs/vendor-hooks.md) records a file fetch from 2026-11-05. CI does not re-fetch those repos. This tree does not track their versions or star counts.
 - Wall-clock time is not a claim. Do not treat a local timing as part of the contract.
@@ -119,3 +119,5 @@ docs/vendor-hooks.md        dated file fetch of three vendor rename sites
 ```
 
 MIT.
+
+[Earlier technical notes and dated results](https://github.com/aidless/privateuse1-lab/blob/5ddf5d56a651deaf19b45da0dc3b6628a54edf28/README.md)
